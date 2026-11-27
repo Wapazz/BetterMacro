@@ -38,7 +38,8 @@ end
 --            -- advanced tooltip ("#showtooltip [mod:shift] A; B"), instead of tooltipAction:
 --            tooltipBranches = { branch* }|nil,
 --            tooltipRaw = string|nil -- conditions we can't show as blocks, kept as written }
--- line   = { kind = "cast",     cmd = "cast"|"use", branches = { branch* } }
+-- line   = { kind = "cast",     cmd = "cast"|"use"|"equip"|"equipset", branches = { branch* } }
+--          (/equip and /equipset have no unit; /equipset actions are sets)
 --        | { kind = "sequence", branch = branch(conditions only), reset = {...}, steps = { action* } }
 --        | { kind = "command",  cmd = "startattack"|..., action = action|nil }
 --        | { kind = "raw",      text = "..." }
@@ -59,6 +60,7 @@ end
 -- action = { kind = "spell"|"item"|"slot", name = string, id = number|nil,
 --            noToggle = true|nil -- "!Spell": never turns an active aura/stance off }
 --        | { kind = "bag", bag = number, slot = number, name = "bag slot" } -- /use 0 1
+--        | { kind = "set", name = string, id = number|nil } -- /equipset (equipment manager)
 --        | { kind = "hole", role = U.ROLES[i] }  -- left for the player to fill
 --------------------------------------------------------------------------
 

@@ -75,6 +75,7 @@ local function setTab(tab)
     elseif tab == "spell" then current.data = D.ListSpells()
     elseif tab == "item" then current.data = D.ListItems()
     elseif tab == "equip" then current.data = D.ListEquippable()
+    elseif tab == "set" then current.data = D.ListSets()
     else current.data = D.ListSlots() end
     scroll:SetVerticalScroll(0)
     render()
@@ -109,6 +110,12 @@ local function create()
     eq:SetPoint("TOPLEFT", 8, -8)
     eq:SetScript("OnClick", function() setTab("equip") end)
     tabs.equip = eq
+    -- /equipset: the equipment manager's sets, also alone
+    local sets = W.Flat(frame)
+    sets:SetLabel(L.TAB_SETS, 70)
+    sets:SetPoint("TOPLEFT", 8, -8)
+    sets:SetScript("OnClick", function() setTab("set") end)
+    tabs.set = sets
 
     search = W.Edit(frame, 270, 20)
     search:SetPoint("TOPLEFT", 14, -34)
@@ -136,10 +143,16 @@ local function create()
     frame:SetScript("OnMouseUp", drop)
 end
 
--- tab: "spell" | "item" | "slot" | "equip". role: set when filling a hole (see U.ROLES).
+-- tab: "spell" | "item" | "slot" | "equip" | "set". role: set when filling a hole (see U.ROLES).
+-- "equip" and "set" have their own list and show only their tab.
+local ALONE = { equip = true, set = true }
+
 function Pk.Open(anchor, tab, cb, role)
     if not frame then create() end
-    for k, t in pairs(tabs) do t:SetShown((k == "equip") == (tab == "equip")) end
+    for k, t in pairs(tabs) do
+        if ALONE[tab] then t:SetShown(k == tab) else t:SetShown(not ALONE[k]) end
+    end
+    empty:SetText(tab == "set" and L.NO_SETS or L.NO_RESULTS)
     if ns.IconPicker then ns.IconPicker.Close() end
     current.cb, current.role = cb, role
     frame:ClearAllPoints()

@@ -5,6 +5,7 @@
 ### New
 
 - **Advanced tooltip:** tick "Advanced" in the tooltip block to choose what the icon shows depending on conditions, with the same branches and chips as a cast block: `#showtooltip [mod:shift] Taunt; [mod:ctrl] Shield Bash; Defensive Stance`. Such macros are now read back as blocks; conditions that can't be shown as blocks are kept as written instead of being dropped.
+- **Equipment sets:** a new "Equip a set" block writes `/equipset`, with conditions like the other blocks (`/equipset [mod:shift] Tank; DPS`). Its slot lists the sets of your equipment manager (the one you wear is marked), and a set can be dragged onto it. Such macros are read back as blocks instead of raw text.
 - **Stances and forms by name:** the stance chip opens a menu of your character's own stances or forms (Battle Stance, Bear Form...) instead of cycling through numbers, and the explanation names them: "if you are in Defensive Stance". "Not in a stance" uses the same names.
 
 ## 1.2.3

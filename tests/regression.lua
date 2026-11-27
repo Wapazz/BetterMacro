@@ -237,4 +237,27 @@ assert(ns.Data.FormName(1) == "Bear Form")
 GetNumShapeshiftForms, GetShapeshiftFormInfo, C_Spell = nil, nil, nil
 assert(ns.Data.FormName(1) == nil and ns.Explainer.CondPhrase({ form = 0 }) == ns.L.C_NOFORM)
 
+-- /equipset: a cast-like line whose actions are equipment sets, with no unit.
+local es = P.ParseLine("/equipset [mod:shift] Tank; DPS")
+assert(es.kind == "cast" and es.cmd == "equipset" and #es.branches == 2)
+assert(es.branches[1].action.kind == "set" and es.branches[2].action.name == "DPS")
+assert(G.LineText(es) == "/equipset [mod:shift] Tank; DPS")
+assert(roundTrip("/equipset Fishing") == "/equipset Fishing")
+C_EquipmentSet = {
+    GetEquipmentSetIDs = function() return { 4, 7 } end,
+    GetEquipmentSetInfo = function(id) return ({ [4] = "Tank", [7] = "DPS" })[id], 100 + id, id, id == 7 end,
+    GetEquipmentSetID = function(name) return ({ Tank = 4, DPS = 7 })[name] end,
+}
+local esd = P.ParseLine("/equipset Tank", ns.Data.Resolve)
+assert(esd.branches[1].action.kind == "set" and esd.branches[1].action.id == 4)
+local sets = ns.Data.ListSets()
+assert(#sets == 2 and sets[1].name == "DPS" and sets[1].label and not sets[2].label)
+assert(ns.Data.Icon({ kind = "set", name = "Tank" }) == 104)
+C_EquipmentSet = nil
+local esMacro = U.NewMacro("Sets")
+esMacro.showtooltip = false
+esMacro.lines = { es }
+local esItems = ns.Explainer.Explain(esMacro, {})
+assert(esItems[1].text == "If you hold Shift, put on your equipment set Tank.", esItems[1].text)
+
 print("OK: branch order, moved indices, duplicate names, stale identities, holes, conditions, units, commands, random lines, trailing \";\", pet names and @cursor")

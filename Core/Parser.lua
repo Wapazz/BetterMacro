@@ -12,6 +12,7 @@ for _, c in ipairs(U.COMMANDS) do SIMPLE[c] = true end
 local GROUPS = { party = true, raid = true }
 
 local function defaultResolve(name, cmd)
+    if cmd == "equipset" then return { kind = "set", name = name } end
     local bag, slot = name:match("^(%d+)%s+(%d+)$")
     if bag then return { kind = "bag", bag = tonumber(bag), slot = tonumber(slot), name = bag .. " " .. slot } end
     local n = tonumber(name)
@@ -240,7 +241,7 @@ function P.ParseLine(text, resolve)
     if not cmd then return U.NewRawLine(text) end
     cmd = cmd:lower()
     local line
-    if cmd == "cast" or cmd == "use" or cmd == "equip" then
+    if cmd == "cast" or cmd == "use" or cmd == "equip" or cmd == "equipset" then
         line = parseCast(cmd, rest, resolve)
     elseif cmd == "castsequence" then
         line = parseSequence(rest, resolve)

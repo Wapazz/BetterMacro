@@ -245,6 +245,40 @@ function D.FormName(n)
     return f and f.name
 end
 
+------------------------------------------------------------------ equipment sets
+-- Sets saved in the equipment manager, for /equipset.
+function D.ListSets()
+    local out = {}
+    local E = C_EquipmentSet
+    if not (E and E.GetEquipmentSetIDs and E.GetEquipmentSetInfo) then return out end
+    for _, id in ipairs(try(E.GetEquipmentSetIDs) or {}) do
+        local name, icon, _, isEquipped = try(E.GetEquipmentSetInfo, id)
+        if name then
+            out[#out + 1] = {
+                kind = "set", id = id, name = name, icon = icon,
+                label = isEquipped and (name .. "  |cff888888(" .. L.SET_WORN .. ")|r") or nil,
+            }
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+function D.SetIdFromName(name)
+    local E = C_EquipmentSet
+    if not (E and name) then return nil end
+    if E.GetEquipmentSetID then return (try(E.GetEquipmentSetID, name)) end
+    for _, s in ipairs(D.ListSets()) do if s.name == name then return s.id end end
+end
+
+function D.SetIcon(a)
+    local E = C_EquipmentSet
+    local id = a.id or D.SetIdFromName(a.name)
+    if not (E and E.GetEquipmentSetInfo and id) then return nil end
+    local _, icon = try(E.GetEquipmentSetInfo, id)
+    return icon
+end
+
 ------------------------------------------------------------------ items
 function D.ItemName(id)
     if not id then return nil end
@@ -370,6 +404,7 @@ function D.Icon(a)
     if a.kind == "hole" then return ROLE_ICON[a.role] or QUESTION end
     if a.kind == "spell" then return D.SpellIcon(a.id or a.name) or QUESTION end
     if a.kind == "item" then return D.ItemIcon(a.id or D.ItemIdFromName(a.name)) or QUESTION end
+    if a.kind == "set" then return D.SetIcon(a) or QUESTION end
     if a.kind == "slot" then
         return (GetInventoryItemTexture and GetInventoryItemTexture("player", a.id or 0)) or QUESTION
     end
@@ -411,6 +446,9 @@ function D.FromCursor()
     elseif kind == "item" then
         local name = D.ItemName(a1) or (type(a2) == "string" and a2:match("%[(.-)%]"))
         if name then action = { kind = "item", id = a1, name = name } end
+    elseif kind == "equipmentset" and type(a1) == "string" then
+        -- Dragged from the equipment manager
+        action = { kind = "set", id = D.SetIdFromName(a1), name = a1 }
     end
     if action then ClearCursor() end
     return action
@@ -434,6 +472,8 @@ end
 function D.Resolve(name, cmd)
     -- /equip only takes item names
     if cmd == "equip" then return { kind = "item", id = D.ItemIdFromName(name), name = name } end
+    -- /equipset only takes equipment set names
+    if cmd == "equipset" then return { kind = "set", id = D.SetIdFromName(name), name = name } end
     -- "/use 0 1": the item in bag 0, slot 1
     local bag, bagSlot = name:match("^(%d+)%s+(%d+)$")
     if bag then return { kind = "bag", bag = tonumber(bag), slot = tonumber(bagSlot), name = bag .. " " .. bagSlot } end

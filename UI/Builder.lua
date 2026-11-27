@@ -398,9 +398,9 @@ local function drawCast(ctx, card, line, li, W_, live)
         highlights[li][j] = hl
 
         text(card, j == 1 and L.IF_W or L.ELSE_W, 8, y + ROW, "GameFontNormalSmall") -- in front of the conditions
-        -- /equip has no target: no "on [unit]"
+        -- /equip and /equipset have no target: no "on [unit]"
         local slotX = 58
-        if line.cmd ~= "equip" then
+        if line.cmd ~= "equip" and line.cmd ~= "equipset" then
             text(card, L.ON, 58, y, "GameFontDisableSmall")
             local u = flat(card, unitShort(b.unit), "plain", 80, y, 90)
             u:SetScript("OnClick", function(self) if not ns.locked then unitMenu(ctx, self, b) end end)
@@ -408,7 +408,8 @@ local function drawCast(ctx, card, line, li, W_, live)
         end
         local n = #line.branches
         local slotW = W_ - slotX - (n > 1 and 70 or 10)
-        local tab = (line.cmd == "use" and "item") or (line.cmd == "equip" and "equip") or "spell"
+        local tab = (line.cmd == "use" and "item") or (line.cmd == "equip" and "equip")
+            or (line.cmd == "equipset" and "set") or "spell"
         actionSlot(ctx, card, b.action, slotX, y, slotW, tab, setAction(ctx, b))
         if n > 1 then
             -- Reorder branches: the order is the order the game tries them in
@@ -675,7 +676,8 @@ end
 local function header(ctx, card, line, li, W_, count)
     local label
     if line.kind == "cast" then
-        label = (line.cmd == "use" and L.K_USE) or (line.cmd == "equip" and L.K_EQUIP) or L.K_CAST
+        label = (line.cmd == "use" and L.K_USE) or (line.cmd == "equip" and L.K_EQUIP)
+            or (line.cmd == "equipset" and L.K_EQUIPSET) or L.K_CAST
     elseif line.kind == "command" then label = L["CMDNAME_" .. line.cmd]
     elseif line.random then label = line.random == "use" and L.K_USERANDOM or L.K_CASTRANDOM
     else label = L[KIND_LABEL[line.kind]] end
@@ -689,10 +691,21 @@ local function header(ctx, card, line, li, W_, count)
                 { text = L.K_CAST, value = "cast", checked = line.cmd == "cast" },
                 { text = L.K_USE, value = "use", checked = line.cmd == "use" },
                 { text = L.K_EQUIP, value = "equip", checked = line.cmd == "equip" },
+                { text = L.K_EQUIPSET, value = "equipset", checked = line.cmd == "equipset" },
             }, function(v)
+                -- A set is not a spell or an item: switching to or from
+                -- /equipset empties the slots that no longer fit.
+                local toSet = v == "equipset"
+                if toSet ~= (line.cmd == "equipset") then
+                    for _, b in ipairs(line.branches) do
+                        if b.action and (b.action.kind == "set") ~= toSet then b.action = nil end
+                    end
+                end
                 line.cmd = v
                 -- Equipping has no target
-                if v == "equip" then for _, b in ipairs(line.branches) do b.unit = nil end end
+                if v == "equip" or toSet then
+                    for _, b in ipairs(line.branches) do b.unit = nil end
+                end
                 ctx.changed()
             end)
         end)
