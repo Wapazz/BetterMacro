@@ -129,6 +129,27 @@ assert(G.LineText(eqLine) == "/equip [mod:shift] Shield of Thorns; Rod of Healin
 assert(U.ToggleMod("alt+ctrl", "alt") == "ctrl" and U.ToggleMod("alt/ctrl", "shift") == "shift/alt/ctrl")
 local tipped = P.Parse("#showtooltip [mod:shift] Thorns; Mark of the Wild\n/cast Thorns")
 assert(tipped.showtooltip and not tipped.tooltipAction and #tipped.lines == 1)
+assert(#tipped.tooltipBranches == 2 and tipped.tooltipBranches[1].mod == "shift")
+
+-- Advanced tooltip: conditions read as branches and written back the same.
+local warTip = "#showtooltip [mod:shift] Taunt; [mod:ctrl] Shield Bash; Defensive Stance\n/cast Taunt"
+local war = P.Parse(warTip)
+assert(#war.tooltipBranches == 3 and war.tooltipBranches[2].mod == "ctrl")
+assert(war.tooltipBranches[3].action.name == "Defensive Stance")
+assert(G.Build(war) == warTip, G.Build(war))
+assert(G.Build(war, true):match("^#show %[mod:shift%]Taunt;%[mod:ctrl%]Shield Bash;Defensive Stance\n"))
+-- Turning "Advanced" off keeps the fallback spell; on again starts from it.
+U.SetTooltipAdvanced(war, false)
+assert(not war.tooltipBranches and war.tooltipAction.name == "Defensive Stance")
+U.SetTooltipAdvanced(war, true)
+assert(#war.tooltipBranches == 1 and not war.tooltipAction)
+assert(G.Build(war) == "#showtooltip Defensive Stance\n/cast Taunt")
+-- Conditions we can't show as blocks are kept as written.
+local odd = P.Parse("#showtooltip [mod:shiftalt/ctrl] Heal; Renew\n/cast Heal")
+assert(odd.tooltipRaw == "[mod:shiftalt/ctrl] Heal; Renew" and not odd.tooltipBranches)
+assert(G.Build(odd) == "#showtooltip [mod:shiftalt/ctrl] Heal; Renew\n/cast Heal")
+U.ClearTooltip(odd)
+assert(G.Build(odd) == "/cast Heal")
 
 -- Commands on a unit: /focus, /target, /assist take the unit from their conditions.
 local fo = P.ParseLine("/focus [nomod:shift,@mouseover,exists][nomod:shift]")
@@ -196,5 +217,24 @@ local rofMacro = U.NewMacro("RoF")
 rofMacro.lines = { rof }
 local _, rofWarn = ns.Explainer.Explain(rofMacro, {})
 for _, w in ipairs(rofWarn) do assert(not w:find(ns.L.UNIT_cursor, 1, true), w) end
+
+-- The explanation names each tooltip branch.
+local ttItems, ttWarn = ns.Explainer.Explain(P.Parse(warTip), {})
+assert(ttItems[1].text == "The button's icon and tooltip show Taunt if you hold Shift, "
+    .. "Shield Bash if you hold Ctrl, otherwise Defensive Stance.", ttItems[1].text)
+for _, w in ipairs(ttWarn) do assert(not w:find("Tooltip", 1, true), w) end
+
+-- Stances and forms are named after the character's own (both API shapes).
+GetNumShapeshiftForms = function() return 2 end
+GetShapeshiftFormInfo = function(i) return 1, ({ "Battle Stance", "Defensive Stance" })[i], i == 2, true end
+assert(ns.Data.FormName(2) == "Defensive Stance" and ns.Data.Forms()[2].active)
+assert(ns.Explainer.CondPhrase({ form = 1 }) == "you are in Battle Stance")
+assert(ns.Explainer.CondPhrase({ noform = 2 }) == "you are not in Defensive Stance")
+assert(ns.Explainer.CondPhrase({ form = 3 }) == ns.L.C_FORM:format(3)) -- no form 3: number kept
+C_Spell = { GetSpellName = function(id) return id == 5487 and "Bear Form" or nil end }
+GetShapeshiftFormInfo = function(i) return 1, false, true, 5487 end
+assert(ns.Data.FormName(1) == "Bear Form")
+GetNumShapeshiftForms, GetShapeshiftFormInfo, C_Spell = nil, nil, nil
+assert(ns.Data.FormName(1) == nil and ns.Explainer.CondPhrase({ form = 0 }) == ns.L.C_NOFORM)
 
 print("OK: branch order, moved indices, duplicate names, stale identities, holes, conditions, units, commands, random lines, trailing \";\", pet names and @cursor")

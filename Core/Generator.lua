@@ -63,14 +63,14 @@ function G.Cond(b, compact)
     return "[" .. table.concat(G.CondTokens(b, compact), ",") .. "]"
 end
 
--- compact: "[a][b]SpellA;SpellB" instead of "[a][b] SpellA; SpellB".
-local function castLine(line, compact)
+-- What follows "/cast" (or "#showtooltip"): "[a][b] SpellA; SpellB".
+-- compact: "[a][b]SpellA;SpellB".
+function G.CastArgs(br, compact)
     local sep = compact and ";" or "; "
-    local br = line.branches or {}
-    local cmd = "/" .. (line.cmd or "cast")
-    if #br == 0 then return cmd end
+    br = br or {}
+    if #br == 0 then return "" end
     if #br == 1 and not U.HasConditions(br[1]) and not br[1].unit then
-        return cmd .. " " .. G.ActionText(br[1].action)
+        return G.ActionText(br[1].action)
     end
     -- Branches that follow each other with the same action share it:
     -- /cast [a][b] SpellA; [c] SpellB; SpellC
@@ -91,7 +91,21 @@ local function castLine(line, compact)
         end
         i = j
     end
-    return cmd .. " " .. table.concat(parts, sep)
+    return table.concat(parts, sep)
+end
+
+local function castLine(line, compact)
+    local cmd = "/" .. (line.cmd or "cast")
+    local br = line.branches or {}
+    if #br == 0 then return cmd end
+    return cmd .. " " .. G.CastArgs(br, compact)
+end
+
+-- Text after "#showtooltip", "" when automatic.
+function G.TooltipArgs(macro, compact)
+    if macro.tooltipBranches then return G.CastArgs(macro.tooltipBranches, compact) end
+    if macro.tooltipRaw then return macro.tooltipRaw end
+    return G.ActionText(macro.tooltipAction)
 end
 
 local function resetText(r)
@@ -146,7 +160,7 @@ function G.Build(macro, compact)
     local out = {}
     if macro.showtooltip then
         local s = compact and "#show" or "#showtooltip"
-        local a = G.ActionText(macro.tooltipAction)
+        local a = G.TooltipArgs(macro, compact)
         if a ~= "" then s = s .. " " .. a end
         out[1] = s
     end

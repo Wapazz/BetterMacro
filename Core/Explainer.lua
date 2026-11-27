@@ -18,6 +18,12 @@ end
 
 local function unitName(unit) return E.UnitName(unit) end
 
+-- "Battle Stance" for form 1 of the character playing, nil when unknown.
+local function formName(n)
+    local D = ns.Data
+    return D and D.FormName and D.FormName(n) or nil
+end
+
 local function actionName(a, opts)
     if a and a.kind == "hole" then return L["ROLE_" .. tostring(a.role)] end
     if a and a.kind == "bag" then return L.BAG_SLOT:format(a.bag or 0, a.slot or 0) end
@@ -70,8 +76,14 @@ function E.CondPhrase(b)
     end
     if b.combat == true then p[#p + 1] = L.C_COMBAT elseif b.combat == false then p[#p + 1] = L.C_NOCOMBAT end
     if b.stealth == true then p[#p + 1] = L.C_STEALTH elseif b.stealth == false then p[#p + 1] = L.C_NOSTEALTH end
-    if b.form ~= nil then p[#p + 1] = (b.form == 0) and L.C_NOFORM or L.C_FORM:format(b.form) end
-    if b.noform ~= nil then p[#p + 1] = L.C_NOT_FORM:format(b.noform) end
+    if b.form ~= nil then
+        local name = formName(b.form)
+        p[#p + 1] = (b.form == 0 and L.C_NOFORM) or (name and L.C_FORM_NAMED:format(name)) or L.C_FORM:format(b.form)
+    end
+    if b.noform ~= nil then
+        local name = formName(b.noform)
+        p[#p + 1] = name and L.C_NOT_FORM_NAMED:format(name) or L.C_NOT_FORM:format(b.noform)
+    end
     if b.nomod == true then p[#p + 1] = L.C_NOMOD
     elseif b.nomod then p[#p + 1] = L.C_NOMOD_KEY:format(L["MOD_" .. b.nomod]) end
     if b.swim == true then p[#p + 1] = L.C_SWIM elseif b.swim == false then p[#p + 1] = L.C_NOSWIM end
@@ -194,12 +206,38 @@ function E.Explain(macro, opts)
         warnings[1] = L.W_EMPTY
         return items, warnings
     end
-    if macro.showtooltip then
+    local function shown(a)
+        if a and a.kind == "slot" then
+            return (opts.slotName and opts.slotName(a.id)) or L.SLOT_FALLBACK:format(a.id or 0)
+        end
+        return actionName(a, opts)
+    end
+    if macro.showtooltip and macro.tooltipBranches then
+        -- "Taunt if you hold Shift, Shield Bash if you hold Ctrl, otherwise Defensive Stance"
+        local parts, missing, catchAt = {}, false, nil
+        local br = macro.tooltipBranches
+        for j, b in ipairs(br) do
+            local name = shown(b.action)
+            if U.HasConditions(b) then
+                parts[#parts + 1] = L.TT_PART_IF:format(name, E.CondPhrase(b))
+            else
+                parts[#parts + 1] = (j == 1) and name or L.TT_PART_ELSE:format(name)
+                catchAt = j
+            end
+            if not b.action or (b.action.kind ~= "slot" and b.action.kind ~= "hole" and (b.action.name or "") == "") then
+                missing = true
+            end
+            if catchAt then break end
+        end
+        items[#items + 1] = { kind = "note", text = L.SHOWTOOLTIP_COND:format(table.concat(parts, ", ")) }
+        if not catchAt then items[#items + 1] = { kind = "note", text = L.TT_NO_FALLBACK } end
+        if missing then warnings[#warnings + 1] = L.W_TT_NO_ACTION end
+        if catchAt and catchAt < #br then warnings[#warnings + 1] = L.W_TT_UNREACHABLE:format(catchAt) end
+    elseif macro.showtooltip and macro.tooltipRaw then
+        items[#items + 1] = { kind = "note", text = L.SHOWTOOLTIP_RAW:format(macro.tooltipRaw) }
+    elseif macro.showtooltip then
         local a = macro.tooltipAction
-        local t = a and L.SHOWTOOLTIP_FIXED:format(a.kind == "slot"
-            and ((opts.slotName and opts.slotName(a.id)) or L.SLOT_FALLBACK:format(a.id or 0))
-            or actionName(a, opts)) or L.SHOWTOOLTIP
-        items[#items + 1] = { kind = "note", text = t }
+        items[#items + 1] = { kind = "note", text = a and L.SHOWTOOLTIP_FIXED:format(shown(a)) or L.SHOWTOOLTIP }
     end
 
     local casts = 0

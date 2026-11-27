@@ -26,6 +26,7 @@ local function ensurePools(parent)
             return f
         end),
         edit = W.Pool(function() return W.Edit(parent, 100, 20) end),
+        check = W.Pool(function() return W.Check(parent, "") end),
     }
 end
 
@@ -249,11 +250,16 @@ local function chips(ctx, parent, b, x0, y, width, nature)
         end,
         function() b.stealth = nil end)
 
-    add(b.form and L.CH_FORM:format(b.form) or L.CH_FORMQ, b.form and "cond" or "off",
-        function()
-            if b.form == nil then b.form = 0 elseif b.form >= 6 then b.form = nil else b.form = b.form + 1 end
+    -- Stance/form: a menu of the character's own stances or forms, by name
+    add(b.form and B.FormLabel(b.form) or L.CH_FORMQ, b.form and "cond" or "off",
+        function(self)
+            local items = { { text = L.CH_FORM_ANY, value = false, checked = b.form == nil } }
+            for _, v in ipairs(B.FormValues(b.form, true)) do
+                items[#items + 1] = { text = B.FormMenuLabel(v), value = v, checked = b.form == v }
+            end
+            W.OpenMenu(self, items, function(v) b.form = v or nil; ctx.changed() end)
         end,
-        function() b.form = nil end)
+        function() b.form = nil end, true)
 
     -- Less common conditions: shown only once set, added from the "+" chip
     local missing = {}
@@ -292,8 +298,35 @@ local function chips(ctx, parent, b, x0, y, width, nature)
     return y + ROW
 end
 
+-- Form numbers to offer: the character's own stances/forms (1..6 when it has
+-- none, e.g. a class without stances building a macro for another one), plus
+-- the current value if it is outside that list. withNone adds 0 (no form) first.
+function B.FormValues(current, withNone)
+    local out = {}
+    if withNone then out[1] = 0 end
+    local n = #D.Forms()
+    if n == 0 then n = 6 end
+    for i = 1, n do out[#out + 1] = i end
+    if current and current > n then out[#out + 1] = current end
+    return out
+end
+
+-- Chip text: "Battle Stance", or "stance 2" when this character has no form 2.
+function B.FormLabel(v)
+    if v == 0 then return L.CH_NOFORM end
+    return D.FormName(v) or L.CH_FORM:format(v)
+end
+
+-- Menu text: "2. Defensive Stance", so the number in the macro stays visible.
+function B.FormMenuLabel(v)
+    if v == 0 then return L.CH_NOFORM end
+    local name = D.FormName(v)
+    return name and (v .. ". " .. name) or L.CH_FORM:format(v)
+end
+
 -- Values an extra condition can take; a string names a list in the locale.
 function B.ExtraValues(def)
+    if def.key == "noform" then return B.FormValues() end
     if type(def.values) == "string" then return L[def.values] end
     return def.values
 end
@@ -309,7 +342,10 @@ function B.ExtraLabel(key, v)
     end
     if key == "equipped" then return L.CH_EQUIPPED:format(v) end
     if key == "nomod" then return v == true and L.CH_NOMOD or L.CH_NOMOD_KEY:format(L["MOD_" .. v]) end
-    if key == "noform" then return L.CH_NOT_FORM:format(v) end
+    if key == "noform" then
+        local name = D.FormName(v)
+        return name and L.CH_NOT_FORM_NAMED:format(name) or L.CH_NOT_FORM:format(v)
+    end
     if key == "swim" then return v and L.CH_SWIM or L.CH_NOSWIM end
     if key == "outdoors" then return v and L.CH_OUTDOORS or L.CH_INDOORS end
     if key == "pet" then
@@ -559,6 +595,8 @@ end
 local KIND_LABEL = { sequence = "K_SEQ", raw = "K_RAW" }
 
 -- Tooltip block: always first, not movable. Empty = plain "#showtooltip".
+-- "Advanced" turns it into conditions, drawn like a /cast block:
+-- "#showtooltip [mod:shift] Taunt; [mod:ctrl] Shield Bash; Defensive Stance".
 local function drawTooltip(ctx, content, width)
     local m = ctx.macro
     local card = pools.card:Acquire()
@@ -571,17 +609,67 @@ local function drawTooltip(ctx, content, width)
     h:SetLabel(L.K_TOOLTIP)
     iconBtn(card, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", width - 24, 6, L.REMOVE, function()
         if ns.locked then return end
-        m.showtooltip, m.tooltipAction = false, nil
+        U.ClearTooltip(m)
         ctx.changed()
     end)
-    text(card, L.TT_SHOW, 8, 30)
-    actionSlot(ctx, card, m.tooltipAction, 80, 30, width - 90, "spell", function(a)
-        m.tooltipAction = a
+
+    local advanced = m.tooltipBranches ~= nil or m.tooltipRaw ~= nil
+    local adv = pools.check:Acquire()
+    adv:SetParent(card)
+    adv:SetFrameLevel(card:GetFrameLevel() + 2)
+    adv:SetPoint("TOPLEFT", 6 + h:GetWidth() + 10, -5)
+    adv.text:SetText(L.TT_ADVANCED)
+    adv:SetChecked(advanced)
+    adv:SetScript("OnClick", function(self)
+        if ns.locked then self:SetChecked(advanced) return end
+        U.SetTooltipAdvanced(m, self:GetChecked() and true or false)
         ctx.changed()
-    end, L.TT_AUTO)
-    text(card, L.TT_HINT, 80, 52, "GameFontDisableSmall")
-    card:SetHeight(74)
-    return 74 + 6
+    end)
+    adv:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L.TT_ADVANCED, 1, 1, 1)
+        GameTooltip:AddLine(L.TT_ADVANCED_TIP, 0.8, 0.8, 0.8, true); GameTooltip:Show()
+    end)
+    adv:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local y
+    if m.tooltipRaw then
+        -- Conditions we can't show as blocks: edited as text
+        local e = pools.edit:Acquire()
+        e:SetParent(card)
+        e:SetFrameLevel(card:GetFrameLevel() + 2)
+        e:SetNumeric(false)
+        e:SetMaxLetters(255)
+        e:SetSize(width - 24, 20)
+        e:SetPoint("TOPLEFT", 14, -30)
+        e:SetText(m.tooltipRaw)
+        e:SetCursorPosition(0)
+        e:SetScript("OnEditFocusLost", function(self)
+            local t = U.trim(self:GetText())
+            if t ~= m.tooltipRaw then
+                m.tooltipRaw = t ~= "" and t or nil
+                if not m.tooltipRaw then m.tooltipBranches = {} end
+                ctx.changed()
+            end
+        end)
+        e:SetScript("OnEnterPressed", e.ClearFocus)
+        y = 30 + ROW + 4
+    elseif m.tooltipBranches then
+        if #m.tooltipBranches == 0 then m.tooltipBranches[1] = U.NewBranch() end
+        local line = { kind = "cast", cmd = "cast", branches = m.tooltipBranches }
+        y = drawCast(ctx, card, line, "tooltip", width, nil)
+        text(card, L.TT_ADV_HINT, 8, y - 2, "GameFontDisableSmall")
+        y = y + 18
+    else
+        text(card, L.TT_SHOW, 8, 30)
+        actionSlot(ctx, card, m.tooltipAction, 80, 30, width - 90, "spell", function(a)
+            m.tooltipAction = a
+            ctx.changed()
+        end, L.TT_AUTO)
+        text(card, L.TT_HINT, 80, 52, "GameFontDisableSmall")
+        y = 74
+    end
+    card:SetHeight(y)
+    return y + 6
 end
 
 local function header(ctx, card, line, li, W_, count)

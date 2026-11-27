@@ -541,6 +541,7 @@ local function iconSuggestions()
         end
     end
     addAction(state.macro.tooltipAction)
+    for _, b in ipairs(state.macro.tooltipBranches or {}) do addAction(b.action) end
     for _, line in ipairs(state.macro.lines) do
         for _, b in ipairs(line.branches or {}) do addAction(b.action) end
         for _, a in ipairs(line.steps or {}) do addAction(a) end
@@ -731,8 +732,7 @@ local function createHeader()
     ui.tooltipCheck:SetPoint("LEFT", ui.scopeC, "RIGHT", 14, 0)
     ui.tooltipCheck:SetScript("OnClick", function(self)
         if ns.locked then self:SetChecked(state.macro.showtooltip) return end
-        state.macro.showtooltip = self:GetChecked() and true or false
-        if not state.macro.showtooltip then state.macro.tooltipAction = nil end
+        if self:GetChecked() then state.macro.showtooltip = true else U.ClearTooltip(state.macro) end
         MF.Refresh()
     end)
     W.Tooltip(ui.tooltipCheck, L.K_TOOLTIP, L.SHOWTOOLTIP)

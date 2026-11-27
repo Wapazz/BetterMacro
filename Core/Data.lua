@@ -217,6 +217,34 @@ function D.ListSpells()
     return out
 end
 
+------------------------------------------------------------------ stances and forms
+-- The character's stances and forms, in the game's order: entry n is what
+-- "[form:n]" means for this character (Battle Stance, Bear Form...).
+-- GetShapeshiftFormInfo returns (icon, name, active, castable) on old
+-- clients and (icon, active, castable, spellID) on newer ones.
+function D.Forms()
+    local out = {}
+    for i = 1, try(GetNumShapeshiftForms) or 0 do
+        local icon, a, b, c = try(GetShapeshiftFormInfo, i)
+        local name, active
+        if type(a) == "string" then
+            name, active = a, b
+        else
+            active = a
+            if type(c) == "number" then name = D.SpellName(c) end
+        end
+        out[i] = { index = i, name = name, icon = icon, active = active and true or false }
+    end
+    return out
+end
+
+-- Name of form n for this character, nil when unknown (0 = no form).
+function D.FormName(n)
+    if not n or n == 0 then return nil end
+    local f = D.Forms()[n]
+    return f and f.name
+end
+
 ------------------------------------------------------------------ items
 function D.ItemName(id)
     if not id then return nil end

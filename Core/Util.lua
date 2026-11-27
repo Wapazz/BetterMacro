@@ -34,7 +34,10 @@ end
 --------------------------------------------------------------------------
 -- Model
 --
--- macro  = { name, icon, perChar, showtooltip, tooltipAction = action|nil, compact, lines = { line* } }
+-- macro  = { name, icon, perChar, showtooltip, tooltipAction = action|nil, compact, lines = { line* },
+--            -- advanced tooltip ("#showtooltip [mod:shift] A; B"), instead of tooltipAction:
+--            tooltipBranches = { branch* }|nil,
+--            tooltipRaw = string|nil -- conditions we can't show as blocks, kept as written }
 -- line   = { kind = "cast",     cmd = "cast"|"use", branches = { branch* } }
 --        | { kind = "sequence", branch = branch(conditions only), reset = {...}, steps = { action* } }
 --        | { kind = "command",  cmd = "startattack"|..., action = action|nil }
@@ -74,6 +77,7 @@ end
 -- Calls fn(action) for every action of the macro (tooltip, branches, steps, aura).
 function U.EachAction(macro, fn)
     if macro.tooltipAction then fn(macro.tooltipAction) end
+    for _, b in ipairs(macro.tooltipBranches or {}) do if b.action then fn(b.action) end end
     for _, line in ipairs(macro.lines or {}) do
         for _, b in ipairs(line.branches or {}) do if b.action then fn(b.action) end end
         for _, a in ipairs(line.steps or {}) do fn(a) end
@@ -229,6 +233,25 @@ function U.AddBranch(line)
     local branches = line.branches
     local last = branches[#branches]
     branches[#branches + 1] = { action = last and U.copy(last.action) or nil }
+end
+
+-- Tooltip: simple (one spell or automatic) <-> advanced (conditions, like a /cast block).
+function U.SetTooltipAdvanced(macro, on)
+    if on then
+        if macro.tooltipBranches or macro.tooltipRaw then return end
+        macro.tooltipBranches = { U.NewBranch(nil, macro.tooltipAction) }
+        macro.tooltipAction = nil
+    else
+        -- Keep the fallback spell (the last branch, if it has no condition)
+        local br = macro.tooltipBranches or {}
+        local last = br[#br]
+        macro.tooltipAction = (last and U.IsCatchAll(last) and last.action) and U.copy(last.action) or nil
+        macro.tooltipBranches, macro.tooltipRaw = nil, nil
+    end
+end
+
+function U.ClearTooltip(macro)
+    macro.showtooltip, macro.tooltipAction, macro.tooltipBranches, macro.tooltipRaw = false, nil, nil, nil
 end
 
 -- Stable text signature of a model table (keys sorted), used to tell whether

@@ -279,11 +279,15 @@ function P.Parse(body, resolve, name)
                 if word == "#showtooltip" or word == "#show" then arg = U.trim(text:sub(#word + 1)) end
             end
             if arg then
-                -- "#showtooltip [conditions] A; B" becomes the automatic tooltip,
-                -- which already follows whatever the macro is about to cast.
+                -- "#showtooltip [conditions] A; B" is an advanced tooltip: its
+                -- branches are read like a /cast line. What can't be shown as
+                -- blocks is kept as written.
                 macro.showtooltip = true
                 if arg ~= "" and not arg:find("[%[;]") then
                     macro.tooltipAction = (resolve or defaultResolve)(arg, "cast")
+                elseif arg ~= "" then
+                    local tl = parseCast("cast", arg, resolve or defaultResolve)
+                    if tl then macro.tooltipBranches = tl.branches else macro.tooltipRaw = arg end
                 end
             else
                 macro.lines[#macro.lines + 1] = P.ParseLine(text, resolve)
@@ -293,6 +297,9 @@ function P.Parse(body, resolve, name)
     end
     local function ranked(action) return action and action.kind == "spell" and action.rank end
     if ranked(macro.tooltipAction) then macro.downrank = true end
+    for _, branch in ipairs(macro.tooltipBranches or {}) do
+        if ranked(branch.action) then macro.downrank = true end
+    end
     for _, line in ipairs(macro.lines) do
         if ranked(line.action) then macro.downrank = true end
         for _, branch in ipairs(line.branches or {}) do
