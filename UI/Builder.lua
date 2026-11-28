@@ -341,6 +341,7 @@ function B.ExtraLabel(key, v)
         return L["CH_GROUP_" .. v]
     end
     if key == "equipped" then return L.CH_EQUIPPED:format(v) end
+    if key == "noequipped" then return L.CH_NOEQUIPPED:format(v) end
     if key == "nomod" then return v == true and L.CH_NOMOD or L.CH_NOMOD_KEY:format(L["MOD_" .. v]) end
     if key == "noform" then
         local name = D.FormName(v)

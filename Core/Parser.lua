@@ -44,6 +44,14 @@ local function parseToken(tok, b)
         b.equipped = eq
         return true
     end
+    -- "noequipped:Shields" / "noworn:Shields": that item type is not worn
+    local neq = U.trim(tok):match("^[Nn][Oo][Ee][Qq][Uu][Ii][Pp][Pp][Ee][Dd]:%s*(.-)%s*$")
+        or U.trim(tok):match("^[Nn][Oo][Ww][Oo][Rr][Nn]:%s*(.-)%s*$")
+    if neq then
+        if neq == "" or neq:find("[/%[%]]") then return false end
+        b.noequipped = neq
+        return true
+    end
     -- "pet:Voidwalker": a pet name or family, kept as written
     local pn = U.trim(tok):match("^[Pp][Ee][Tt]:%s*(.-)%s*$")
     if pn then

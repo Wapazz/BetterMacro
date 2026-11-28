@@ -98,6 +98,7 @@ function E.CondPhrase(b)
     elseif b.group == false then p[#p + 1] = L.C_NOGROUP
     elseif b.group then p[#p + 1] = L["C_GROUP_" .. b.group] end
     if b.equipped then p[#p + 1] = L.C_EQUIPPED:format(b.equipped) end
+    if b.noequipped then p[#p + 1] = L.C_NOEQUIPPED:format(b.noequipped) end
     return U.joinAnd(p, L.AND)
 end
 

@@ -54,7 +54,8 @@ end
 --            pet = nil|true|false|string (pet name or family: "pet:Voidwalker"), button = nil|1|2|3,
 --            exists = nil|true|false (on the branch's unit), channel = nil|true|false,
 --            mounted = nil|true|false, group = nil|true|"party"|"raid"|false (false = solo),
---            equipped = nil|string (item type, e.g. "Shields") }
+--            equipped = nil|string (item type, e.g. "Shields"),
+--            noequipped = nil|string ("noequipped:Shields" / "noworn:Shields") }
 -- A command line can carry conditions too: line.conds = { branch* } (no action), OR'ed.
 -- A sequence line with random = "cast"|"use" is /castrandom or /userandom (no reset).
 -- action = { kind = "spell"|"item"|"slot", name = string, id = number|nil,
@@ -213,6 +214,7 @@ U.EXTRA_CONDS = {
     { key = "group", values = { true, "party", "raid", false } },
     -- Item types are the client's own words: the menu lists them in its language
     { key = "equipped", values = "EQUIPPED_TYPES" },
+    { key = "noequipped", values = "EQUIPPED_TYPES" },
 }
 
 function U.HasConditions(b)
@@ -221,7 +223,7 @@ function U.HasConditions(b)
         or b.nomod ~= nil or b.noform ~= nil or b.swim ~= nil
         or b.outdoors ~= nil or b.pet ~= nil or b.button ~= nil
         or b.exists ~= nil or b.channel ~= nil or b.mounted ~= nil
-        or b.group ~= nil or b.equipped ~= nil
+        or b.group ~= nil or b.equipped ~= nil or b.noequipped ~= nil
 end
 
 -- A branch that always matches: the ones after it can never be reached.

@@ -56,6 +56,7 @@ function G.CondTokens(b, compact)
     elseif b.group == false then t[#t + 1] = "nogroup"
     elseif b.group then t[#t + 1] = "group:" .. b.group end
     if b.equipped then t[#t + 1] = "equipped:" .. b.equipped end
+    if b.noequipped then t[#t + 1] = "noequipped:" .. b.noequipped end
     return t
 end
 

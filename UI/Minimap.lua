@@ -22,8 +22,8 @@ function MM.Create()
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
     local icon = b:CreateTexture(nil, "BACKGROUND")
-    icon:SetTexture("Interface\\AddOns\\BetterMacro\\Media\\BetterMacro")
-    icon:SetTexCoord(0.12, 0.88, 0.12, 0.88) -- crop the iron frame so "BM" fills the round button
+    icon:SetTexture("Interface\\AddOns\\BetterMacro\\Media\\BetterMacroMinimap")
+    icon:SetTexCoord(0.06, 0.94, 0.06, 0.94) -- trim the gold rim: the minimap border already draws one
     icon:SetSize(20, 20)
     icon:SetPoint("TOPLEFT", 7, -5)
     local border = b:CreateTexture(nil, "OVERLAY")
