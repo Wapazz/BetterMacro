@@ -20,8 +20,17 @@ end
 S.MAX_VERSIONS = 8 -- earlier saved versions kept per macro
 S.MAX_TRASH = 8    -- deleted macros kept
 
+-- Blizzard_MacroUI defines the real limits. When it isn't loaded yet, fall back
+-- to the current client's values (120 / 30): a fallback that is too low blocks
+-- slots the game allows, while one too high only lets CreateMacro refuse.
 function S.Limits()
-    return MAX_ACCOUNT_MACROS or 120, MAX_CHARACTER_MACROS or 18
+    local maxA = tonumber(MAX_ACCOUNT_MACROS) or 120
+    local maxC = tonumber(MAX_CHARACTER_MACROS) or 30
+    if GetNumMacros then
+        local _, numC = GetNumMacros()
+        if tonumber(numC) and numC > maxC then maxC = numC end
+    end
+    return maxA, maxC
 end
 
 local function charKey()
@@ -71,6 +80,15 @@ end
 
 function S.Templates() return BetterMacroDB.templates end
 function S.DeleteTemplate(index) table.remove(BetterMacroDB.templates, index) end
+
+-- File ID of the "?" icon: the one that makes the game follow the macro's spell.
+-- Blizzard's macro window saves this ID; the texture name may not be read the same way.
+local QUESTION_ID = 134400
+
+local function gameIcon(v)
+    if not v or v == U.DEFAULT_ICON then return QUESTION_ID end
+    return v
+end
 
 local function key(name, perChar)
     return (perChar and ("C:" .. charKey() .. ":") or "G:") .. (name or "")
@@ -149,11 +167,15 @@ function S.Load(index)
     if stored and normalize(G.Build(stored)) == normalize(body) then
         local m = U.copy(stored)
         m.name, m.perChar = name, perChar
+        -- The icon can be changed in Blizzard's window: the game's icon wins too.
+        m.icon = (not icon or icon == QUESTION_ID) and U.DEFAULT_ICON or icon
         return m, false
     end
     local m = P.Parse(body, D.Resolve, name)
     m.perChar = perChar
-    m.icon = (icon == 134400) and U.DEFAULT_ICON or (icon or U.DEFAULT_ICON)
+    -- Show the icon the game reports; never guess "?" from the shown spell, a
+    -- fixed icon can be the same picture.
+    m.icon = (not icon or icon == QUESTION_ID) and U.DEFAULT_ICON or icon
     return m, true
 end
 
@@ -199,9 +221,13 @@ function S.Save(macro, index)
 
     local ok, newIndex
     if index then
-        ok, newIndex = pcall(EditMacro, index, name, macro.icon or U.DEFAULT_ICON, body)
+        -- Icon untouched in the editor: pass nil so the game keeps the icon it
+        -- stores (a "?" stays dynamic instead of being frozen on the shown icon).
+        local icon = macro.icon or U.DEFAULT_ICON
+        if before and before.icon == icon then icon = nil else icon = gameIcon(icon) end
+        ok, newIndex = pcall(EditMacro, index, name, icon, body)
     else
-        ok, newIndex = pcall(CreateMacro, name, macro.icon or U.DEFAULT_ICON, body, macro.perChar and true or nil)
+        ok, newIndex = pcall(CreateMacro, name, gameIcon(macro.icon), body, macro.perChar and true or nil)
     end
     if not ok then return nil, tostring(newIndex) end
 

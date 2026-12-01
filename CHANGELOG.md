@@ -1,5 +1,13 @@
 # BetterMacro
 
+## 1.3.2
+
+### Fixed
+
+- **Character macro limit:** the Character tab now allows as many macros as the game (30) instead of stopping at 18 when the game's own limit wasn't known yet.
+- **"?" icon kept:** saving a macro no longer freezes its "?" icon on the spell it shows. An icon you didn't change is left as the game has it, and choosing "Automatic" saves the same "?" as Blizzard's macro window.
+- **Real icon shown:** the editor shows the icon the game actually stores, including one changed in Blizzard's macro window, instead of the one the addon remembered.
+
 ## 1.3.1
 
 ### New

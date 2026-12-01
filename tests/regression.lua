@@ -19,7 +19,9 @@ GetMacroInfo = function(index)
 end
 EditMacro = function(index, name, icon, body)
     edits = edits + 1
-    slots[index] = { name = name, icon = icon, body = body }
+    -- Like the game, a nil name or icon keeps the current one
+    local old = slots[index] or {}
+    slots[index] = { name = name or old.name, icon = icon or old.icon, body = body }
     return index
 end
 CreateMacro = function(name, icon, body)
